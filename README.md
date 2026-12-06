@@ -9,8 +9,6 @@ uses so little of the PC itself that it does not disturb the test it watches.
 
 ## Screenshots
 
-### A Ryzen 9 3950X (16 cores, 32 threads): CPU-Stress draws a heart with 16 threads
-
 ![StressMonitor - CPU-Stress loads 16 threads in the shape of a heart](./screenshot1.png)
 
 ### The compact view
