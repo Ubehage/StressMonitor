@@ -9,7 +9,7 @@ uses so little of the PC itself that it does not disturb the test it watches.
 
 ## Screenshots
 
-![StressMonitor - CPU-Stress loads 16 threads in the shape of a heart](./screenshot1.png)
+![StressMonitor - CPU-Stress loads 10 threads in the shape of a smiley](./screenshot1.png)
 
 ### The compact view
 
