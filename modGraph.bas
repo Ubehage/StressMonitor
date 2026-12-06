@@ -50,6 +50,7 @@ Public Sub DrawGraphTile(Buffer As DRAW_BUFFER, ByVal X1 As Long, ByVal Y1 As Lo
   Dim px As Long, py As Long, gL As Long, gT As Long, gB As Long, gW As Long, gH As Long, nW As Long, hW As Long
   Dim n As Long, Age As Long, lvl As Single, colH As Long, colC As Long, FullScale As Single
   Dim maxLvl As Single, topBytes As Double, sScale As String, tW As Long, tH As Long
+  Dim sX As Long, sY As Long, bW As Long, bH As Long, ok As Boolean
   Dim runAge As Long, runW As Long, runH As Long, runC As Long
   px = Screen.TwipsPerPixelX
   py = Screen.TwipsPerPixelY
@@ -103,12 +104,26 @@ Public Sub DrawGraphTile(Buffer As DRAW_BUFFER, ByVal X1 As Long, ByVal Y1 As Lo
   End If
   DrawFrame Buffer, X1, Y1, X2, Y2, COLOR_OUTLINE_LIGHT
   DrawOutlinedText Buffer, X1, Y1, X2, Y2, Text, TextFont
-  'The top's value, 3 px in from the right and top edges, if it fits above the bottom text.
+  'The top's value, 3 px in from the right and top edges, if it fits in the tile and does not touch the
+  'bottom text (centered, so they only meet in a low and narrow tile).
   If (Len(sScale) > 0 And (Not ScaleFont Is Nothing)) Then
     tW = DrawTextWidth(sScale, ScaleFont)
     tH = DrawTextHeight(ScaleFont)
-    If (((X2 - X1) - (px * 8)) >= tW And ((Y2 - Y1) - (py * 10)) >= (tH + DrawTextHeight(TextFont))) Then
-      DrawOutlinedAt Buffer, ((((X2 - tW) \ px) - 3) * px), (((Y1 \ py) + 3) * py), sScale, ScaleFont, SCALE_TEXT_COLOR, SCALE_OUTLINE_COLOR
+    sX = ((((X2 - tW) \ px) - 3) * px)
+    sY = (((Y1 \ py) + 3) * py)
+    If (((X2 - X1) - (px * 8)) >= tW And ((Y2 - Y1) - (py * 6)) >= tH) Then
+      ok = True
+      If Len(Text) > 0 Then
+        bW = DrawTextWidth(Text, TextFont)
+        bH = DrawTextHeight(TextFont)
+        If (((X2 - X1) - (px * 4)) >= bW And ((Y2 - Y1) - (py * 4)) >= bH) Then
+          'The bottom text is drawn (DrawOutlinedText): its outlined box against the label's.
+          If ((sY + tH + py) >= (Y2 - (bH + (py * 3)))) Then
+            If ((sX - (px * 2)) <= (X1 + (((X2 - X1) - bW) \ 2) + bW + px)) Then ok = False
+          End If
+        End If
+      End If
+      If ok = True Then DrawOutlinedAt Buffer, sX, sY, sScale, ScaleFont, SCALE_TEXT_COLOR, SCALE_OUTLINE_COLOR
     End If
   End If
 End Sub

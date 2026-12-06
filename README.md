@@ -1,4 +1,4 @@
-# StressMonitor (1.0.1)
+# StressMonitor (1.0.2)
 
 A small, **100% portable** tool for Windows that shows how hard your PC is working: every processor
 thread, memory, disks, network, GPU, handles and processes, live and with a few minutes of history.  
@@ -71,6 +71,10 @@ The window's position and size, the panels and the options are saved when it clo
 ---
 
 ## Recent changes
+
+(1.0.2):
+- The top of a network graph is now also shown when the graph is low, as when several panels share the
+  window's height.
 
 (1.0.1):
 - The network graphs scale themselves in steps to the highest value in view and show their top in the
