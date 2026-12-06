@@ -10,6 +10,9 @@ Global Const PANEL_PAD_PX As Long = 7         'content: from the frame's inner e
 
 Private Const NEWEST_PX As Long = 3           'the newest sample's column: 3 times a sample's (owner, 2026-12-06)
 Private Const GRAPH_MIN_PX As Long = 12       'a narrower graph shows only the newest sample
+'A network graph's top in its corner (owner, 2026-12-07: smaller and apart from the other text).
+Private Const SCALE_TEXT_COLOR As Long = vbBlack
+Private Const SCALE_OUTLINE_COLOR As Long = COLOR_TEXT_DISABLED
 
 'Green below 70 %, yellow from 70 %, red from 90 % (Design.md, "Load colors").
 Public Function GetLoadColor(ByVal Load As Single, Optional ByVal Hover As Boolean = False) As Long
@@ -39,9 +42,14 @@ End Function
 'newest right, one pixel column per sample, each in its load color), the newest sample in its own column
 'of 3 pixels in the hover shade, 1 pixel apart, a COLOR_OUTLINE_LIGHT edge, and Text centered at the bottom with a black
 'outline (only if it fits).
-Public Sub DrawGraphTile(Buffer As DRAW_BUFFER, ByVal X1 As Long, ByVal Y1 As Long, ByVal X2 As Long, ByVal Y2 As Long, ByVal Series As Long, Text As String, TextFont As StdFont)
+'BytesPerPercent > 0 (network, owner 2026-12-07): the series is a % of a link speed and this many bytes/s
+'are 1 %. The top of the tile is then the highest sample in view in bytes/s, rounded up to a step of
+'RateScaleTop, instead of 100 %, and that top is written in ScaleFont in the upper right corner. The
+'colors still follow the sample's own %.
+Public Sub DrawGraphTile(Buffer As DRAW_BUFFER, ByVal X1 As Long, ByVal Y1 As Long, ByVal X2 As Long, ByVal Y2 As Long, ByVal Series As Long, Text As String, TextFont As StdFont, Optional ByVal BytesPerPercent As Double = 0, Optional ScaleFont As StdFont)
   Dim px As Long, py As Long, gL As Long, gT As Long, gB As Long, gW As Long, gH As Long, nW As Long, hW As Long
-  Dim n As Long, Age As Long, lvl As Single, colH As Long, colC As Long
+  Dim n As Long, Age As Long, lvl As Single, colH As Long, colC As Long, FullScale As Single
+  Dim maxLvl As Single, topBytes As Double, sScale As String, tW As Long, tH As Long
   Dim runAge As Long, runW As Long, runH As Long, runC As Long
   px = Screen.TwipsPerPixelX
   py = Screen.TwipsPerPixelY
@@ -60,15 +68,25 @@ Public Sub DrawGraphTile(Buffer As DRAW_BUFFER, ByVal X1 As Long, ByVal Y1 As Lo
       nW = gW
       hW = 0
     End If
+    n = (HistCount - 1)
+    If n > hW Then n = hW
+    FullScale = 100
+    If BytesPerPercent > 0 Then
+      For Age = 0 To n
+        lvl = GetHistory(Series, Age)
+        If lvl > maxLvl Then maxLvl = lvl
+      Next
+      topBytes = RateScaleTop(maxLvl * BytesPerPercent)
+      FullScale = (topBytes / BytesPerPercent)
+      sScale = RateScaleText(topBytes)
+    End If
     lvl = GetHistory(Series, 0)
-    FillColumns Buffer, ((gL + gW) - nW), nW, gB, LevelHeight(lvl, gH), GetLoadColor(lvl, True)
+    FillColumns Buffer, ((gL + gW) - nW), nW, gB, LevelHeight(lvl, gH, FullScale), GetLoadColor(lvl, True)
     If hW > 0 Then
       'Neighbouring columns of the same height and color are filled as one rectangle.
-      n = (HistCount - 1)
-      If n > hW Then n = hW
       For Age = 1 To n
         lvl = GetHistory(Series, Age)
-        colH = LevelHeight(lvl, gH)
+        colH = LevelHeight(lvl, gH, FullScale)
         colC = GetLoadColor(lvl)
         If (runW > 0 And colH = runH And colC = runC) Then
           runW = (runW + 1)
@@ -85,6 +103,61 @@ Public Sub DrawGraphTile(Buffer As DRAW_BUFFER, ByVal X1 As Long, ByVal Y1 As Lo
   End If
   DrawFrame Buffer, X1, Y1, X2, Y2, COLOR_OUTLINE_LIGHT
   DrawOutlinedText Buffer, X1, Y1, X2, Y2, Text, TextFont
+  'The top's value, 3 px in from the right and top edges, if it fits above the bottom text.
+  If (Len(sScale) > 0 And (Not ScaleFont Is Nothing)) Then
+    tW = DrawTextWidth(sScale, ScaleFont)
+    tH = DrawTextHeight(ScaleFont)
+    If (((X2 - X1) - (px * 8)) >= tW And ((Y2 - Y1) - (py * 10)) >= (tH + DrawTextHeight(TextFont))) Then
+      DrawOutlinedAt Buffer, ((((X2 - tW) \ px) - 3) * px), (((Y1 \ py) + 3) * py), sScale, ScaleFont, SCALE_TEXT_COLOR, SCALE_OUTLINE_COLOR
+    End If
+  End If
+End Sub
+
+'The top of a network graph (bytes/s) for its highest value in view: rounded up to a step that grows with
+'the value (owner, 2026-12-07): 100 KB/s up to 1 MB/s, 0.5 MB/s up to 5 MB/s, 5 MB/s up to 50 MB/s,
+'50 MB/s up to 500 MB/s, 500 MB/s above. Never below 100 KB/s, so near-idle traffic stays low.
+Public Function RateScaleTop(ByVal BytesPerSecond As Double) As Double
+  Const KB As Double = 1024#
+  Const MB As Double = 1048576#
+  Dim stepB As Double, t As Double
+  If BytesPerSecond <= MB Then
+    stepB = (100# * KB)
+  ElseIf BytesPerSecond <= (5# * MB) Then
+    stepB = (0.5 * MB)
+  ElseIf BytesPerSecond <= (50# * MB) Then
+    stepB = (5# * MB)
+  ElseIf BytesPerSecond <= (500# * MB) Then
+    stepB = (50# * MB)
+  Else
+    stepB = (500# * MB)
+  End If
+  t = (-Int(-BytesPerSecond / stepB) * stepB)
+  If t < stepB Then t = stepB
+  RateScaleTop = t
+End Function
+
+'RateScaleTop's value as text: "300 KB/s", "1.5 MB/s", "50 MB/s" (decimal sign as Windows has it).
+Public Function RateScaleText(ByVal BytesPerSecond As Double) As String
+  Dim v As Double
+  If BytesPerSecond < 1048576# Then
+    RateScaleText = (FormatNum(BytesPerSecond / 1024#, 0) & " KB/s")
+  Else
+    v = (BytesPerSecond / 1048576#)
+    If v = Int(v) Then RateScaleText = (FormatNum(v, 0) & " MB/s") Else RateScaleText = (FormatNum(v, 1) & " MB/s")
+  End If
+End Function
+
+'Text at (X, Y) in Color with a 1-pixel outline in OutlineColor.
+Private Sub DrawOutlinedAt(Buffer As DRAW_BUFFER, ByVal X As Long, ByVal Y As Long, Text As String, TextFont As StdFont, ByVal Color As Long, ByVal OutlineColor As Long)
+  Dim px As Long, py As Long, dx As Long, dy As Long
+  px = Screen.TwipsPerPixelX
+  py = Screen.TwipsPerPixelY
+  For dy = -1 To 1
+    For dx = -1 To 1
+      If (dx <> 0 Or dy <> 0) Then DrawText Buffer, (X + (dx * px)), (Y + (dy * py)), Text, TextFont, OutlineColor
+    Next
+  Next
+  DrawText Buffer, X, Y, Text, TextFont, Color
 End Sub
 
 'A bar in (X1, Y1)-(X2, Y2): the share Fraction (0-1) filled in its load color from the left, the rest
@@ -172,9 +245,10 @@ Private Sub FillColumns(Buffer As DRAW_BUFFER, ByVal X As Long, ByVal W As Long,
   DrawFill Buffer, (X * Screen.TwipsPerPixelX), ((Bottom - H) * Screen.TwipsPerPixelY), (((X + W) - 1) * Screen.TwipsPerPixelX), ((Bottom - 1) * Screen.TwipsPerPixelY), Color
 End Sub
 
-Private Function LevelHeight(ByVal Load As Single, ByVal Height As Long) As Long
+'FullScale: the value at the tile's top (100, or the auto-scaled top).
+Private Function LevelHeight(ByVal Load As Single, ByVal Height As Long, ByVal FullScale As Single) As Long
   Dim h As Long
-  h = Int(((Height * Load) / 100) + 0.5)
+  h = Int(((Height * Load) / FullScale) + 0.5)
   If h > Height Then h = Height
   If h < 0 Then h = 0
   LevelHeight = h

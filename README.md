@@ -1,4 +1,4 @@
-# StressMonitor (1.0.0)
+# StressMonitor (1.0.1)
 
 A small, **100% portable** tool for Windows that shows how hard your PC is working: every processor
 thread, memory, disks, network, GPU, handles and processes, live and with a few minutes of history.  
@@ -23,7 +23,9 @@ uses so little of the PC itself that it does not disturb the test it watches.
 - **Memory:** RAM and commit charge (RAM plus page file) as bars, and a graph of the RAM in use.
 - **Disks:** a graph of each physical disk's active time with its read and write speed, and the free
   space of every drive.
-- **Network:** a graph for each network adapter that has had traffic, with the speed in and out.
+- **Network:** a graph for each network adapter that has had traffic, with the speed in and out. The
+  graph scales itself in steps (100 KB/s, 0.5 MB/s, 5 MB/s, 50 MB/s, 500 MB/s, growing with the traffic)
+  and shows its top in the upper right corner, so small amounts of traffic show too.
 - **GPU:** the load of the busiest GPU engine, as Task Manager shows it (Windows 10 version 1709 and later).
 - **System:** the number of processes, threads and handles.
 - **History:** the graphs scroll; the newest value is the brighter column on the right. Up to 20 minutes
@@ -69,6 +71,10 @@ The window's position and size, the panels and the options are saved when it clo
 ---
 
 ## Recent changes
+
+(1.0.1):
+- The network graphs scale themselves in steps to the highest value in view and show their top in the
+  corner, so small amounts of traffic are visible.
 
 (1.0.0):
 - First release.

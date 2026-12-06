@@ -350,6 +350,7 @@ Private Sub FillPanels()
     If m_NetRow(i) > 0 Then
       With Nets(i)
         pnlNetwork.SetRow m_NetRow(i), .Name, ("In " & FormatRate(.RecvBytes) & "  Out " & FormatRate(.SentBytes)), -1, PercentText(.Load)
+        pnlNetwork.SetRowScale m_NetRow(i), (.Bandwidth / 800#)  'bits/s -> bytes/s per 1 %
       End With
     End If
   Next

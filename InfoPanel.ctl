@@ -41,6 +41,7 @@ Private Type INFO_ROW
   ValueColor As Long
   Series As Long        'irGraph: the modSensors series
   GraphText As String   'irGraph: the value inside the tile ("45%")
+  BytesPerPercent As Double  'irGraph: > 0 scales the graph in bytes/s (DrawGraphTile, SetRowScale)
   Fraction As Single    'irBar: 0-1
   Top As Long           'pixels, set by the layout
   Height As Long        'pixels: the bar's or graph's height (0 for a text row)
@@ -53,6 +54,7 @@ Dim m_Buf As DRAW_BUFFER
 Dim m_TitleFont As StdFont
 Dim m_CaptionFont As StdFont   'Consolas 9 bold
 Dim m_ValueFont As StdFont     'Consolas 9 regular
+Dim m_ScaleFont As StdFont     'Consolas 7 regular, grey: a graph's top (owner, 2026-12-07)
 
 Public Event RightClick()
 
@@ -86,10 +88,18 @@ Public Function AddRow(ByVal Kind As InfoRowKind, Caption As String, Optional By
     .ValueColor = COLOR_TEXT
     .Series = Series
     .GraphText = ""
+    .BytesPerPercent = 0
     .Fraction = 0
   End With
   AddRow = m_RowCount
 End Function
+
+'A graph row whose series is a % of a link speed: BytesPerPercent bytes/s are 1 %. The graph's top then
+'follows its highest value in view in rate steps, shown in the corner (modGraph.DrawGraphTile). 0 = 0-100 %.
+Public Sub SetRowScale(ByVal Index As Long, ByVal BytesPerPercent As Double)
+  If (Index < 1 Or Index > m_RowCount) Then Exit Sub
+  m_Rows(Index).BytesPerPercent = BytesPerPercent
+End Sub
 
 'Sets a row's texts. Fraction (bars) also gives the value its load color; GraphText is shown in a graph.
 Public Sub SetRow(ByVal Index As Long, Caption As String, Value As String, Optional ByVal Fraction As Single = -1, Optional GraphText As String = "")
@@ -150,7 +160,7 @@ Public Sub Redraw()
         Case irBar
           DrawBar m_Buf, (xL * px), ((.Top + lineH + LINE_GAP_PX) * py), (xR * px), ((.Top + lineH + LINE_GAP_PX + .Height - 1) * py), .Fraction
         Case irGraph
-          If .Height >= 3 Then DrawGraphTile m_Buf, (xL * px), ((.Top + lineH + LINE_GAP_PX) * py), (xR * px), ((.Top + lineH + LINE_GAP_PX + .Height - 1) * py), .Series, .GraphText, m_ValueFont
+          If .Height >= 3 Then DrawGraphTile m_Buf, (xL * px), ((.Top + lineH + LINE_GAP_PX) * py), (xR * px), ((.Top + lineH + LINE_GAP_PX + .Height - 1) * py), .Series, .GraphText, m_ValueFont, .BytesPerPercent, m_ScaleFont
       End Select
     End With
   Next
@@ -206,6 +216,7 @@ Private Sub EnsureFonts()
   If m_TitleFont Is Nothing Then Set m_TitleFont = NewFont(FONT_MAIN, FONTSIZE_MAIN, True)
   If m_CaptionFont Is Nothing Then Set m_CaptionFont = NewFont(FONT_SECONDARY, FONTSIZE_SECONDARY, True)
   If m_ValueFont Is Nothing Then Set m_ValueFont = NewFont(FONT_SECONDARY, FONTSIZE_SECONDARY, False)
+  If m_ScaleFont Is Nothing Then Set m_ScaleFont = NewFont(FONT_SECONDARY, 7, False)
 End Sub
 
 Private Sub UserControl_MouseUp(Button As Integer, Shift As Integer, X As Single, Y As Single)
