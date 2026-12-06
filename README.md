@@ -9,9 +9,9 @@ uses so little of the PC itself that it does not disturb the test it watches.
 
 ## Screenshots
 
-### Under load: CPU-Stress on all cores, a disk and a network test
+### A Ryzen 9 3950X (16 cores, 32 threads): CPU-Stress draws a heart with 16 threads
 
-![StressMonitor - CPU-Stress on all cores, disk and network load](./screenshot1.png)
+![StressMonitor - CPU-Stress loads 16 threads in the shape of a heart](./screenshot1.png)
 
 ### The compact view
 
